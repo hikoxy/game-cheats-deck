@@ -1,0 +1,7 @@
+name = "game-cheats-deck-api"
+main = "worker/src/index.ts"
+compatibility_date = "2026-07-01"
+
+[[kv_namespaces]]
+binding = "INDEX"
+id = "999919c427d24384ac1d1572b4da129f"

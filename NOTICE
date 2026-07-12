@@ -1,0 +1,14 @@
+GC Deck 0.1.0
+
+This repository is an independent, unofficial SteamOS/Decky adaptation. It is not affiliated with, authorized by, sponsored by, or endorsed by Valve, Decky Loader, Game Cheats Manager, CheatDeck, FLiNG, game publishers, or trainer authors.
+
+Credits and provenance:
+
+- Game Cheats Manager inspired the trainer discovery and library-management workflow. Portions of the English-to-Chinese title mapping were derived from its translation data and are marked `gcm_translations` in `data/title-translations.json`.
+- CheatDeck inspired the Proton launch-option binding approach using `PROTON_REMOTE_DEBUG_CMD` and `PRESSURE_VESSEL_FILESYSTEMS_RW`.
+- The Decky Loader plugin template, APIs, UI components, and wider Decky ecosystem provided the plugin integration model.
+- Additional title aliases marked `manual` were curated in this repository. The generated table records provenance per entry and is used only to improve search recall.
+
+Modifications in this repository include a Decky game-mode UI, a Python backend for local trainer state and guarded extraction, a public-source metadata/download-link Worker, Chinese-title matching, launch-option lifecycle handling, release validation, and deterministic packaging.
+
+Third-party project names and trademarks remain the property of their respective owners. Trainer executables and archives are not included in or hosted by this repository.

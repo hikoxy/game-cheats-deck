@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+## [0.1.0] - 2026-07-13
+
+### Added
+
+- Steam game-page integration with current-app routing, manual search, trainer library management, and explicit deletion confirmation.
+- Chinese title aliases and fuzzy candidate suggestions for local search recall.
+- Guarded ZIP/RAR extraction, download validation, binding records, backend diagnostics, and local operation logging.
+- Public release verification, deterministic ZIP generation, checksums, CI, security policy, contribution guide, and open-source notices.
+
+### Changed
+
+- Hardened binding/unbinding lifecycle behavior and preserved trainer paths containing backslashes and quotes.
+- Accepted legitimate empty metadata fields emitted by SteamOS 7-Zip while keeping RAR member validation fail-closed.
+- Limited the runtime service to public-source FLiNG metadata and download-link resolution without hosted trainer binaries or authorization tokens.
+
+### Security
+
+- Reject unsafe archive members, oversized payloads, unsupported redirects, nested links/special files, real config, credentials, caches, source maps, and trainer payloads in the plugin release ZIP.
