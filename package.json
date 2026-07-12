@@ -34,7 +34,7 @@
   },
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.1.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
