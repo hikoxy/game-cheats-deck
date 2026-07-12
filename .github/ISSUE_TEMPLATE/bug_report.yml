@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a reproducible GC Deck problem.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not post credentials, private paths, trainer binaries, archives, or unredacted logs. Report security issues through GitHub Security Advisories.
+  - type: input
+    id: version
+    attributes:
+      label: GC Deck version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: SteamOS, Decky, and Proton versions
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and expected behavior
+      description: Explain what happened and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      placeholder: "1. Open ...\n2. Select ...\n3. Observe ..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted log excerpt
+      description: Paste only the smallest relevant excerpt from the local plugin log after removing personal paths and identifiers.
+      render: text
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety checks
+      options:
+        - label: I reproduced this in a single-player/offline session with anti-cheat disabled.
+          required: true
+        - label: I have not attached a trainer executable or archive.
+          required: true

@@ -1,0 +1,11 @@
+{
+  "name": "GC Deck",
+  "version": "0.1.0",
+  "author": "hikoxy",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["utility", "steamos", "trainer-manager"],
+    "description": "Unofficial SteamOS game-mode trainer manager with live public-source search."
+  }
+}

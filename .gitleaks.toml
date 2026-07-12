@@ -1,0 +1,17 @@
+title = "GC Deck secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Deterministic synthetic Cloudflare credential used to test release rejection"
+regexes = [
+  '''0123456789abcdef0123456789abcdef01234567''',
+  '''ghp_1234567890abcdefghijklmnopqrstuv''',
+  '''ghp_1234567890abcdefghijklmnopqrstuvwxyz''',
+  '''ghs_1234567890abcdefghijklmnopqrstuvwxyz''',
+  '''ghu_1234567890abcdefghijklmnopqrstuvwxyz''',
+  '''ghr_1234567890abcdefghijklmnopqrstuvwxyz''',
+  '''gho_1234567890abcdefghijklmnopqrstuvwxyz''',
+  '''github_pat_11AA0_ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234567890''',
+]
