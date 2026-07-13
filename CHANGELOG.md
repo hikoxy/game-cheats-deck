@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Automatically bind a trainer to the current game after a successful download from either the game results or manual search page.
+
 All notable changes to this project are documented here.
 
 ## [0.1.0] - 2026-07-13

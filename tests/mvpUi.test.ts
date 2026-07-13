@@ -61,6 +61,8 @@ describe("MVP UI surface", () => {
 
     expect(frontendSource).toContain("修改器");
     expect(frontendSource).not.toContain("训练器");
+    expect(frontendSource).toContain('trainerBoundStart: "修改器已绑定。"');
+    expect(frontendSource).not.toContain("请使用 Proton 启动游戏");
     expect(frontendSource).toContain("Search trainer manually.");
     expect(frontendSource).not.toContain("Search FLiNG manually.");
   });
@@ -207,7 +209,7 @@ describe("MVP UI surface", () => {
     const frontendSource = readFileSync("src/index.tsx", "utf8");
     const actionsSource = readFileSync("src/bindingActions.ts", "utf8");
 
-    expect(frontendSource.match(/createBindingActions\(\{/g)).toHaveLength(2);
+    expect(frontendSource.match(/createBindingActions\(\{/g)).toHaveLength(3);
     expect(actionsSource).toContain("bindTrainerToApp");
     expect(actionsSource).toContain("unbindTrainerFromApp");
     expect(actionsSource).toContain("deleteTrainerAfterConfirmation");
@@ -228,5 +230,13 @@ describe("current product identity", () => {
     expect(patchSource).toContain('const gameRouteBase = "/game-cheats-deck";');
     expect(patchSource).toContain('const pluginTitle = "GC Deck";');
     expect(patchSource).not.toMatch(new RegExp(["g", "cm(?: deck|-deck)"].join(""), "i"));
+  });
+
+  it("automatically binds downloads from both game-scoped result pages", () => {
+    const frontendSource = readFileSync("src/index.tsx", "utf8");
+
+    expect(frontendSource.match(/downloadAndBindTrainer\(entry/g)).toHaveLength(2);
+    expect(frontendSource).toContain("function SearchPage({");
+    expect(frontendSource).toMatch(/<SearchPage[\s\S]*?appidOverride=\{appidOverride\}/);
   });
 });

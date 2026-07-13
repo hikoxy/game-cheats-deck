@@ -27,6 +27,7 @@ import { createBindingActions, ownedBoundPath } from "./bindingActions";
 import type { BindingLifecycleDependencies } from "./bindingLifecycle";
 import { showTrainerDeleteConfirmation } from "./deleteConfirmation";
 import { resultSummary } from "./displayText";
+import { downloadAndBindTrainer } from "./downloadActions";
 import {
   findDownloadedTrainerForResult,
   relevantInstalledTrainers,
@@ -89,12 +90,10 @@ const copy = {
     refreshTrainerListFailed: "Trainer list refresh failed.",
     failedReadGameDetails: "Failed to read current game details.",
     downloadingAndInstalling: (name: string) => `Downloading and installing ${name}...`,
-    downloadComplete: "Download complete.",
-    trainerDownloaded: "Trainer downloaded.",
     downloadFailed: "Download failed.",
     openBeforeBinding: "Open this from a Steam game page before binding a trainer.",
     bindingTrainer: "Binding trainer to this game's launch options...",
-    trainerBoundStart: "Trainer is bound. Start the game with Proton to open it.",
+    trainerBoundStart: "Trainer is bound.",
     trainerBound: "Trainer bound to game.",
     failedBindTrainer: "Failed to bind trainer.",
     bindingRecordFailed: (appid: number) => `Trainer was rolled back because its binding record could not be saved for app ${appid}.`,
@@ -178,12 +177,10 @@ const copy = {
     refreshTrainerListFailed: "刷新修改器列表失败。",
     failedReadGameDetails: "无法读取当前游戏信息。",
     downloadingAndInstalling: (name: string) => `正在下载并安装 ${name}...`,
-    downloadComplete: "下载完成。",
-    trainerDownloaded: "修改器已下载。",
     downloadFailed: "下载失败。",
     openBeforeBinding: "绑定修改器前，请先从 Steam 游戏页面打开本插件。",
     bindingTrainer: "正在绑定修改器到本游戏启动项...",
-    trainerBoundStart: "修改器已绑定。请使用 Proton 启动游戏。",
+    trainerBoundStart: "修改器已绑定。",
     trainerBound: "修改器已绑定到游戏。",
     failedBindTrainer: "绑定修改器失败。",
     bindingRecordFailed: (appid: number) => `应用 ${appid} 的绑定记录无法保存，已恢复原启动项。`,
@@ -692,11 +689,11 @@ function GamePage({
     setStatus("busy");
     setMessage(text.downloadingAndInstalling(entry.trainer_name));
     try {
-      await backend.download(entry);
-      await refreshLibrary();
-      setStatus("idle");
-      setMessage(text.downloadComplete);
-      notify(text.trainerDownloaded);
+      await downloadAndBindTrainer(entry, {
+        download: backend.download,
+        refreshLibrary,
+        bind,
+      });
     } catch (error) {
       setStatus("error");
       setMessage(errorMessage(error, text.downloadFailed));
@@ -798,9 +795,11 @@ function GamePage({
 }
 
 function SearchPage({
+  appidOverride,
   indexInitialization,
   text,
 }: {
+  appidOverride?: number;
   indexInitialization: IndexInitializationState;
   text: Copy;
 }) {
@@ -810,13 +809,20 @@ function SearchPage({
   const [candidates, setCandidates] = useState<FuzzyCandidate[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string>(text.searchFlingManually);
+  const [boundTrainerPath, setBoundTrainerPath] = useState<string | null>(null);
+  const appid = useActiveAppId(appidOverride);
 
   useEffect(() => {
     refreshLibrary().catch((error: unknown) => {
       setStatus("error");
       setMessage(errorMessage(error, text.failedLoadLibrary));
     });
-  }, [text]);
+    if (appid !== null) {
+      readAppDetailsWithTimeout(appid)
+        .then(async (details) => setBoundTrainerPath(await ownedStatusFromLaunchOptions(appid, details.strLaunchOptions)))
+        .catch(() => setBoundTrainerPath(null));
+    }
+  }, [appid, text]);
 
   async function search() {
     if (indexInitialization === "initializing") {
@@ -858,22 +864,43 @@ function SearchPage({
     setStatus("busy");
     setMessage(text.downloadingAndInstalling(entry.trainer_name));
     try {
-      await backend.download(entry);
-      await refreshLibrary();
-      setStatus("idle");
-      setMessage(text.downloadComplete);
-      notify(text.trainerDownloaded);
+      await downloadAndBindTrainer(entry, {
+        download: backend.download,
+        refreshLibrary,
+        bind,
+      });
     } catch (error) {
       setStatus("error");
       setMessage(errorMessage(error, text.downloadFailed));
     }
   }
 
+  const { bind, unbind } = createBindingActions({
+    appid,
+    text,
+    dependencies: bindingLifecycleDependencies(),
+    refreshLibrary,
+    confirmDelete: (trainer) => confirmTrainerDeletion(trainer, text),
+    notify,
+    validateBinding: validateTrainerBinding,
+    setStatus,
+    setMessage,
+    setBoundTrainerPath,
+    boundMessage: text.trainerBoundStart,
+  });
+
   return (
     <Focusable style={stackStyle}>
       <PanelSection title={text.manualSearch}>
         <IndexInitializationNotice state={indexInitialization} text={text} />
         {indexInitialization !== "initializing" && <StatusPanel status={status} message={message} />}
+        {boundTrainerPath && (
+          <PanelSectionRow>
+            <ButtonItem disabled={status === "busy"} onClick={() => void unbind()}>
+              {text.unbindTrainer}
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <div style={searchFormStyle}>
             <div style={searchInputStyle}>
@@ -909,7 +936,9 @@ function SearchPage({
             entry={entry}
             disabled={status === "busy"}
             downloadedTrainer={findDownloadedTrainerForResult(entry, library)}
+            boundTrainerPath={boundTrainerPath}
             onDownload={() => void download(entry)}
+            onBind={(trainer) => void bind(trainer)}
             text={text}
           />
         ))}
@@ -923,7 +952,9 @@ function SearchPage({
               entry={entry}
               disabled={status === "busy"}
               downloadedTrainer={findDownloadedTrainerForResult(entry, library)}
+              boundTrainerPath={boundTrainerPath}
               onDownload={() => void download(entry)}
+              onBind={(trainer) => void bind(trainer)}
               text={text}
             />
           ))}
@@ -1141,7 +1172,14 @@ function PageRouter({ appidOverride }: { appidOverride?: number } = {}) {
         },
         {
           title: text.search,
-          content: <SearchPage indexInitialization={indexInitialization} text={text} />,
+          content: (
+            <SearchPage
+              key={`search-${appidOverride ?? "current"}`}
+              appidOverride={appidOverride}
+              indexInitialization={indexInitialization}
+              text={text}
+            />
+          ),
           hideTitle: false,
         },
         {

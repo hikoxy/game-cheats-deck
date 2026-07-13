@@ -10,7 +10,7 @@ GC Deck is an unofficial Decky Loader plugin for finding, installing, managing, 
 
 - Search the current Steam game or enter a title manually, including supported Chinese title aliases.
 - Download trainers from their original public source at the time of use.
-- Keep an on-device trainer library and bind one trainer to a game's Steam launch options.
+- Automatically bind a trainer to the current game's Steam launch options after it downloads, while keeping an on-device trainer library.
 - Remove a binding cleanly and delete downloaded trainers from the plugin UI.
 - No telemetry, analytics, accounts, or hosted trainer binaries.
 
