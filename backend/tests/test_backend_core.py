@@ -1236,7 +1236,7 @@ def test_fetch_https_payload_uses_explicit_ssl_context_and_user_agent(monkeypatc
     assert seen["cafile"] == str(ca_file)
     assert seen["context"] is fake_context
     assert seen["timeout"] == 60
-    assert seen["request"].get_header("User-agent") == "Game-Cheats-Deck/0.1.0 (+SteamOS Decky)"
+    assert seen["request"].get_header("User-agent") == "Game-Cheats-Deck/0.1.1 (+SteamOS Decky)"
 
 
 def test_delete_trainer_raises_when_directory_remains(monkeypatch, tmp_path):

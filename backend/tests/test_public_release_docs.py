@@ -33,7 +33,7 @@ def test_ci_uploads_only_public_zip_and_checksum():
 
     assert workflow.count("actions/upload-artifact") == 1
     artifact_block = workflow.split("actions/upload-artifact", 1)[1]
-    assert "release/game-cheats-deck-v0.1.0.zip" in artifact_block
+    assert "release/game-cheats-deck-v0.1.1.zip" in artifact_block
     assert "release/SHA256SUMS.txt" in artifact_block
     assert ".sarif" not in artifact_block
 

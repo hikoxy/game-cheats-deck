@@ -13,7 +13,7 @@ from tools.package_decky import package_decky
 from tools.verify_release import ReleaseVerificationError, verify_release
 
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PACKAGE_ROOT = "game-cheats-deck"
 PYTHON_PACKAGE = "game_cheats_deck"
 
@@ -176,7 +176,7 @@ def test_verify_release_rejects_wrong_package_version(tmp_path):
         add=(f"{PACKAGE_ROOT}/package.json", b'{"name":"game-cheats-deck","version":"9.9.9"}'),
     )
 
-    with pytest.raises(ReleaseVerificationError, match="package version must be 0.1.0"):
+    with pytest.raises(ReleaseVerificationError, match="package version must be 0.1.1"):
         verify_release(zip_path, tmp_path / "SHA256SUMS.txt")
 
 

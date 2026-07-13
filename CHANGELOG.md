@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## [0.1.1] - 2026-07-14
 
 - Automatically bind a trainer to the current game after a successful download from either the game results or manual search page.
+- Remove the redundant Proton launch instruction from the successful binding status message.
 
 All notable changes to this project are documented here.
 

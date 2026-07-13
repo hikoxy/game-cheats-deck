@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest published release receives security fixes. Version 0.1.x is supported while 0.1.0 is the latest release; older releases and development snapshots are unsupported.
+Only the latest published release receives security fixes. Version 0.1.x is supported while 0.1.1 is the latest release; older releases and development snapshots are unsupported.
 
 ## Report a vulnerability
 
