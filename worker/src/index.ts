@@ -62,7 +62,7 @@ const INDEX_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600";
 const PRIVATE_NO_STORE = "private, no-store";
 const MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const USER_AGENT = "Game-Cheats-Deck/0.1.1 (+SteamOS Decky)";
+const USER_AGENT = "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)";
 
 function isOfficialFlingUrl(value: string, allowedHosts = FLING_OFFICIAL_HOSTS): boolean {
   try {

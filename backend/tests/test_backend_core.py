@@ -311,7 +311,8 @@ def test_fuzzy_candidates_reject_conflicting_series_numbers(tmp_path):
         json.dumps(
             {
                 "entries": [
-                    {"id": "galaxy-2", "game_name": "Galaxy Fighter 2", "trainer_name": "Galaxy Fighter 2 Trainer", "origin": "fling_main"}
+                    {"id": "galaxy", "game_name": "Galaxy Fighter", "trainer_name": "Galaxy Fighter Trainer", "origin": "fling_main"},
+                    {"id": "galaxy-2", "game_name": "Galaxy Fighter 2", "trainer_name": "Galaxy Fighter 2 Trainer", "origin": "fling_main"},
                 ]
             }
         ),
@@ -358,6 +359,106 @@ def test_search_with_candidates_reuses_compiled_local_index(tmp_path, monkeypatc
     assert translation_reads == 1
 
 
+def test_search_prefers_exact_title_over_longer_title_substrings(tmp_path):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    backend = GameCheatsDeckBackend(data_dir=tmp_path, mirror=mirror)
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {"id": "star-quest", "game_name": "Star Quest", "trainer_name": "Star Quest Trainer"},
+                    {"id": "star-quest-remastered", "game_name": "Star Quest Remastered", "trainer_name": "Star Quest Remastered Trainer"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert [entry["id"] for entry in backend.search("Star Quest")] == ["star-quest"]
+
+
+def test_search_matches_title_acronyms_without_manual_aliases(tmp_path):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    backend = GameCheatsDeckBackend(data_dir=tmp_path, mirror=mirror)
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {"id": "nfs-heat", "game_name": "Need for Speed Heat", "trainer_name": "Need for Speed Heat Trainer"},
+                    {"id": "nfs-unbound", "game_name": "Need for Speed Unbound", "trainer_name": "Need for Speed Unbound Trainer"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert [entry["id"] for entry in backend.search("NFSH")] == ["nfs-heat"]
+
+
+def test_search_uses_whole_words_for_two_character_latin_queries(tmp_path):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    backend = GameCheatsDeckBackend(data_dir=tmp_path, mirror=mirror)
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {"id": "ai-limit", "game_name": "AI Limit", "trainer_name": "AI Limit Trainer"},
+                    {"id": "train-sim", "game_name": "Train Simulator", "trainer_name": "Train Simulator Trainer"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert [entry["id"] for entry in backend.search("AI")] == ["ai-limit"]
+
+
+def test_search_does_not_match_index_metadata(tmp_path):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    backend = GameCheatsDeckBackend(data_dir=tmp_path, mirror=mirror)
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "id": "star-quest",
+                        "game_name": "Star Quest",
+                        "trainer_name": "Star Quest Trainer",
+                        "origin": "fling_main",
+                        "author": "FLiNG",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert backend.search("fling_main") == []
+
+
+def test_search_matches_static_pinyin_aliases_for_regional_titles(tmp_path):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    translations_path = Path(__file__).resolve().parents[2] / "data" / "title-translations.json"
+    backend = GameCheatsDeckBackend(tmp_path, mirror, title_translations_path=translations_path)
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {"id": "yakuza-kiwami", "game_name": "Yakuza Kiwami", "trainer_name": "Yakuza Kiwami Trainer"},
+                    {"id": "yakuza-kiwami-2", "game_name": "Yakuza Kiwami 2", "trainer_name": "Yakuza Kiwami 2 Trainer"},
+                    {"id": "yakuza-3", "game_name": "Yakuza 3 Remastered", "trainer_name": "Yakuza 3 Remastered Trainer"},
+                    {"id": "like-a-dragon-gaiden", "game_name": "Like a Dragon Gaiden: The Man Who Erased His Name", "trainer_name": "Like a Dragon Gaiden Trainer"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert [entry["id"] for entry in backend.search("rulongji")] == ["yakuza-kiwami"]
+    assert [entry["id"] for entry in backend.search("renzhongzhilongji2")] == ["yakuza-kiwami-2"]
+    assert [entry["id"] for entry in backend.search("rulong3")] == ["yakuza-3"]
+
+
 def test_search_local_fling_index_matches_dark_souls_one_variants(tmp_path):
     mirror = FakeMirrorClient([], {}, fling_entries=[])
     translations_path = Path(__file__).resolve().parents[2] / "data" / "title-translations.json"
@@ -395,6 +496,61 @@ def test_search_local_fling_index_matches_dark_souls_one_variants(tmp_path):
         "fling-main-dark-souls-remastered-trainer",
         "fling-archive-dark-souls-prepare-to-die-edition",
     ]
+    assert mirror.fling_index_calls == []
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_id"),
+    [
+        ("人中之龙 极", "yakuza-kiwami"),
+        ("人中之龍 極２", "yakuza-kiwami-2"),
+        ("人中之龙 极３ / 人中之龙３外传 Dark Ties", "yakuza-kiwami-3"),
+        ("人中之龙３", "yakuza-3-remastered"),
+        ("人中之龍４ 繼承傳說者", "yakuza-4-remastered"),
+        ("人中之龙7 光与暗的去向 国际版", "yakuza-like-a-dragon"),
+        ("人中之龍 維新！ 極", "like-a-dragon-ishin"),
+        ("人中之龙7外传 无名之龙", "like-a-dragon-gaiden"),
+        ("人中之龍８", "like-a-dragon-infinite-wealth"),
+        ("人中之龙８外传 Pirates in Hawaii", "like-a-dragon-pirate"),
+    ],
+)
+def test_search_local_fling_index_matches_regional_yakuza_titles_exactly(tmp_path, query, expected_id):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    translations_path = Path(__file__).resolve().parents[2] / "data" / "title-translations.json"
+    backend = GameCheatsDeckBackend(
+        data_dir=tmp_path,
+        mirror=mirror,
+        title_translations_path=translations_path,
+    )
+    game_names = {
+        "yakuza-kiwami": "Yakuza Kiwami",
+        "yakuza-kiwami-2": "Yakuza Kiwami 2",
+        "yakuza-kiwami-3": "Yakuza Kiwami 3 & Dark Ties",
+        "yakuza-3-remastered": "Yakuza 3 Remastered",
+        "yakuza-4-remastered": "Yakuza 4 Remastered",
+        "yakuza-like-a-dragon": "Yakuza: Like a Dragon",
+        "like-a-dragon-ishin": "Like a Dragon: Ishin!",
+        "like-a-dragon-gaiden": "Like a Dragon Gaiden: The Man Who Erased His Name",
+        "like-a-dragon-infinite-wealth": "Like a Dragon: Infinite Wealth",
+        "like-a-dragon-pirate": "Like a Dragon: Pirate Yakuza in Hawaii",
+    }
+    entries = [
+        {
+            "id": entry_id,
+            "game_name": game_name,
+            "trainer_name": f"{game_name} Trainer",
+            "origin": "fling_main",
+        }
+        for entry_id, game_name in game_names.items()
+    ]
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps({"fetched_at": "2026-07-17T00:00:00.000Z", "entries": entries}),
+        encoding="utf-8",
+    )
+
+    results = backend.search(query)
+
+    assert [entry["id"] for entry in results] == [expected_id]
     assert mirror.fling_index_calls == []
 
 
@@ -1236,7 +1392,7 @@ def test_fetch_https_payload_uses_explicit_ssl_context_and_user_agent(monkeypatc
     assert seen["cafile"] == str(ca_file)
     assert seen["context"] is fake_context
     assert seen["timeout"] == 60
-    assert seen["request"].get_header("User-agent") == "Game-Cheats-Deck/0.1.1 (+SteamOS Decky)"
+    assert seen["request"].get_header("User-agent") == "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)"
 
 
 def test_delete_trainer_raises_when_directory_remains(monkeypatch, tmp_path):

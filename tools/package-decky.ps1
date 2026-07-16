@@ -7,7 +7,7 @@ try {
   if ($LASTEXITCODE -ne 0) {
     throw "Python packager failed with exit code $LASTEXITCODE"
   }
-  $expectedZip = Join-Path $root "release\game-cheats-deck-v0.1.1.zip"
+  $expectedZip = Join-Path $root "release\game-cheats-deck-v0.1.2.zip"
   if (-not (Test-Path -LiteralPath $expectedZip)) {
     throw "Expected release package was not created: $expectedZip"
   }

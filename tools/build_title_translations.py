@@ -199,7 +199,71 @@ MANUAL_TRANSLATIONS: dict[str, dict[str, Any]] = {
     "Werewolf: The Apocalypse – Earthblood": {"zh": "狼人之末日怒吼：地血"},
     "World War Z/World War Z: Aftermath": {"zh": "僵尸世界大战/僵尸世界大战：劫后余生", "aliases": ["僵尸世界大战"]},
     "Wuchang: Fallen Feathers": {"zh": "明末：渊虚之羽", "aliases": ["明末渊虚之羽"]},
-    "Yakuza 0 Director’s Cut": {"zh": "如龙 0 导演剪辑版", "aliases": ["如龙0"]},
+    "Yakuza 0": {
+        "zh": "如龙0",
+        "aliases": ["人中之龙0", "人中之龍0", "龍が如く0", "龙が如く0"],
+        "pinyin": ["renzhongzhilong0", "rulong0", "ryugagotoku0"],
+    },
+    "Yakuza 0 Director’s Cut": {
+        "zh": "如龙 0 导演剪辑版",
+        "aliases": [
+            "如龙0",
+            "人中之龙０ 誓约的场所 导演剪辑版",
+            "人中之龍０ 誓約的場所 導演剪輯版",
+        ],
+    },
+    "Yakuza 3 Remastered": {
+        "aliases": ["人中之龙３", "人中之龍３", "如龙3"],
+        "pinyin": ["renzhongzhilong3", "rulong3"],
+    },
+    "Yakuza 4 Remastered": {
+        "aliases": ["人中之龙４ 继承传说者", "人中之龍４ 繼承傳說者", "如龙4"],
+    },
+    "Yakuza 5 Remastered": {
+        "aliases": ["人中之龙５ 实现梦想者", "人中之龍５ 實現夢想者", "如龙5"],
+    },
+    "Yakuza 6: The Song of Life": {
+        "aliases": ["人中之龙６ 生命诗篇。", "人中之龍６ 生命詩篇。", "如龙6"],
+    },
+    "Yakuza Kiwami": {
+        "aliases": ["人中之龙 极", "人中之龍 極", "龍が如く 極"],
+        "pinyin": ["renzhongzhilongji", "rulongji", "ryugagotokukiwami"],
+    },
+    "Yakuza Kiwami 2": {
+        "aliases": ["人中之龙 极２", "人中之龍 極２", "龍が如く 極２"],
+        "pinyin": ["renzhongzhilongji2", "rulongji2", "ryugagotokukiwami2"],
+    },
+    "Yakuza Kiwami 3 & Dark Ties": {
+        "aliases": [
+            "人中之龙 极３ / 人中之龙３外传 Dark Ties",
+            "人中之龍 極３ / 人中之龍３外傳 Dark Ties",
+            "龍が如く 極３ / 龍が如く３外伝 Dark Ties",
+        ],
+        "pinyin": ["renzhongzhilongji3", "rulongji3", "ryugagotokukiwami3"],
+    },
+    "Yakuza: Like a Dragon": {
+        "aliases": [
+            "人中之龙7 光与暗的去向 国际版",
+            "人中之龍7 光與闇的去向 國際版",
+            "如龙7",
+        ],
+    },
+    "Like a Dragon: Ishin!": {
+        "aliases": ["人中之龙 维新！极", "人中之龍 維新！ 極", "如龙维新极"],
+    },
+    "Like a Dragon Gaiden: The Man Who Erased His Name": {
+        "aliases": ["人中之龙7外传 无名之龙", "人中之龍7外傳 英雄無名", "如龙7外传"],
+    },
+    "Like a Dragon: Infinite Wealth": {
+        "aliases": ["人中之龙８", "人中之龍８", "如龙8"],
+    },
+    "Like a Dragon: Pirate Yakuza in Hawaii": {
+        "aliases": [
+            "人中之龙８外传 Pirates in Hawaii",
+            "人中之龍８外傳 Pirates in Hawaii",
+            "如龙8外传",
+        ],
+    },
     "Ys VIII: Lacrimosa of Dana": {"zh": "伊苏 VIII：达娜的安魂曲", "aliases": ["伊苏8"]},
     "Ys: Memories of Celceta": {"zh": "伊苏：塞尔塞塔的树海"},
 }

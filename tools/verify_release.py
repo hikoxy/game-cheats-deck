@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 
 
 EXPECTED_ROOT = "game-cheats-deck"
-EXPECTED_VERSION = "0.1.1"
+EXPECTED_VERSION = "0.1.2"
 REQUIRED_RELEASE_FILES = {
     f"{EXPECTED_ROOT}/LICENSE",
     f"{EXPECTED_ROOT}/NOTICE",

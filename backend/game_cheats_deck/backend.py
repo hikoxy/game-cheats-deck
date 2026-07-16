@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import unicodedata
 import urllib.request
 import uuid
 from difflib import SequenceMatcher
@@ -35,6 +36,7 @@ MAX_ARCHIVE_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 COPY_CHUNK_BYTES = 1024 * 1024
 FUZZY_CANDIDATE_LIMIT = 5
 FUZZY_CANDIDATE_MIN_SCORE = 0.72
+MIN_SUBSTRING_QUERY_LENGTH = 3
 ROMAN_NUMERAL_WORDS = {
     "ii": "2",
     "iii": "3",
@@ -76,6 +78,13 @@ CHINESE_NUMERAL_TRANSLATION = str.maketrans(
         "\u62fe": "10",
     }
 )
+TITLE_EQUIVALENT_REPLACEMENTS = (
+    ("人中之龍", "如龙"),
+    ("人中之龙", "如龙"),
+    ("龍が如く", "如龙"),
+    ("龙が如く", "如龙"),
+    ("極", "极"),
+)
 
 
 def _safe_name(value: str) -> str:
@@ -106,12 +115,43 @@ def _matches_entry(entry: dict[str, Any], query: str, translations: list[dict[st
 
 
 def _compact_search_text(value: str) -> str:
-    normalized = value.lower().replace("&", "and").translate(CHINESE_NUMERAL_TRANSLATION)
+    without_symbols = "".join(
+        char for char in value if not unicodedata.category(char).startswith("S")
+    )
+    normalized = unicodedata.normalize("NFKC", without_symbols).lower().replace("&", "and")
+    for source, replacement in TITLE_EQUIVALENT_REPLACEMENTS:
+        normalized = normalized.replace(source, replacement)
+    normalized = normalized.translate(CHINESE_NUMERAL_TRANSLATION)
     normalized = ROMAN_NUMERAL_PATTERN.sub(
         lambda match: f"{match.group(1)}{ROMAN_NUMERAL_WORDS[match.group(2).lower()]}",
         normalized,
     )
     return "".join(char for char in normalized if char.isalnum())
+
+
+def _search_words(value: str) -> tuple[str, ...]:
+    normalized = unicodedata.normalize("NFKC", value).lower()
+    normalized = normalized.replace("\u2019s", "").replace("'s", "")
+    normalized = ROMAN_NUMERAL_PATTERN.sub(
+        lambda match: f"{match.group(1)}{ROMAN_NUMERAL_WORDS[match.group(2).lower()]}",
+        normalized,
+    )
+    return tuple(re.findall(r"[a-z0-9]+", normalized))
+
+
+def _numbers_conflict(query_numbers: tuple[str, ...], term_numbers: tuple[str, ...]) -> bool:
+    return bool(query_numbers and term_numbers and query_numbers != term_numbers)
+
+
+def _compile_search_term(value: str) -> dict[str, Any]:
+    compact = _compact_search_text(value)
+    words = _search_words(value)
+    return {
+        "compact": compact,
+        "numbers": tuple(re.findall(r"\d+", compact)),
+        "words": frozenset(words),
+        "acronym": "".join(word[0] for word in words),
+    }
 
 
 def _translation_terms_for_entry(entry: dict[str, Any], translations: list[dict[str, Any]]) -> list[str]:
@@ -157,11 +197,43 @@ def _fuzzy_terms_for_entry(entry: dict[str, Any], translations: list[dict[str, A
     return list(dict.fromkeys(term for term in terms if term))
 
 
-def _matches_compiled_entry(record: dict[str, Any], query: str) -> bool:
-    if query.lower() in record["joined_terms"]:
-        return True
+def _compiled_entry_match_tier(record: dict[str, Any], query: str) -> int | None:
     compact_query = _compact_search_text(query)
-    return bool(compact_query) and any(compact_query in term for term in record["compact_terms"])
+    if len(compact_query) < 2:
+        return None
+
+    query_numbers = tuple(re.findall(r"\d+", compact_query))
+    query_is_short_latin = compact_query.isascii() and len(compact_query) < MIN_SUBSTRING_QUERY_LENGTH
+    query_acronym = compact_query if compact_query.isascii() else ""
+    best_tier: int | None = None
+
+    for term in record["match_terms"]:
+        compact_term = term["compact"]
+        if not compact_term or _numbers_conflict(query_numbers, term["numbers"]):
+            continue
+
+        tier: int | None = None
+        if compact_query == compact_term:
+            tier = 0
+        elif not query_is_short_latin and compact_query in compact_term:
+            tier = 1
+        elif (
+            len(query_acronym) >= 2
+            and len(term["acronym"]) >= 2
+            and (
+                query_acronym == term["acronym"]
+                or (len(query_acronym) >= 3 and term["acronym"].startswith(query_acronym))
+            )
+        ):
+            tier = 2
+        elif query_is_short_latin and compact_query in term["words"]:
+            tier = 3
+
+        if tier is not None and (best_tier is None or tier < best_tier):
+            best_tier = tier
+            if tier == 0:
+                break
+    return best_tier
 
 
 def _fuzzy_score(query: str, term: str) -> float:
@@ -170,14 +242,14 @@ def _fuzzy_score(query: str, term: str) -> float:
     if len(compact_query) < 3 or len(compact_term) < 3:
         return 0.0
 
-    query_numbers = re.findall(r"\d+", compact_query)
-    term_numbers = re.findall(r"\d+", compact_term)
-    if query_numbers and term_numbers and query_numbers != term_numbers:
+    query_numbers = tuple(re.findall(r"\d+", compact_query))
+    term_numbers = tuple(re.findall(r"\d+", compact_term))
+    if _numbers_conflict(query_numbers, term_numbers):
+        return 0.0
+    if query_numbers and not term_numbers:
         return 0.0
 
     score = SequenceMatcher(None, compact_query, compact_term).ratio()
-    if query_numbers and not term_numbers:
-        score -= 0.12
     return score
 
 
@@ -294,7 +366,15 @@ class GameCheatsDeckBackend:
         if not local_records:
             self.refresh_fling_index()
             local_records = self._compiled_local_search_records()
-        results = [record["entry"] for record in local_records if _matches_compiled_entry(record, normalized)]
+        tiered_records = [
+            (tier, record)
+            for record in local_records
+            if (tier := _compiled_entry_match_tier(record, normalized)) is not None
+        ]
+        if not tiered_records:
+            return []
+        best_tier = min(tier for tier, _record in tiered_records)
+        results = [record["entry"] for tier, record in tiered_records if tier == best_tier]
         deduped: list[dict[str, Any]] = []
         seen: set[str] = set()
         for entry in results:
@@ -422,13 +502,18 @@ class GameCheatsDeckBackend:
         records: list[dict[str, Any]] = []
         for entry in self._read_local_fling_index_entries():
             translation_terms = _translation_terms_from_lookup(entry, translation_lookup)
-            exact_terms = [str(value) for value in entry.values() if value]
-            exact_terms.extend(translation_terms)
+            search_terms = [
+                str(entry.get("game_name") or ""),
+                str(entry.get("trainer_name") or ""),
+                str(entry.get("custom_name_en") or ""),
+                str(entry.get("custom_name_zh") or ""),
+                *translation_terms,
+            ]
+            search_terms = list(dict.fromkeys(term for term in search_terms if term))
             records.append(
                 {
                     "entry": entry,
-                    "joined_terms": " ".join(term.lower() for term in exact_terms),
-                    "compact_terms": tuple(_compact_search_text(term) for term in exact_terms),
+                    "match_terms": tuple(_compile_search_term(term) for term in search_terms),
                     "fuzzy_terms": tuple(
                         dict.fromkeys(
                             term

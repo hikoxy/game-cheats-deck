@@ -74,6 +74,35 @@ def test_builder_keeps_untranslated_titles_as_reviewable_search_rows(tmp_path):
     ]
 
 
+def test_builder_preserves_regional_yakuza_aliases(tmp_path):
+    builder = load_builder()
+    upstream_translations = tmp_path / "translations.json"
+    upstream_translations.write_text(
+        json.dumps(
+            [
+                {"en_US": "Yakuza Kiwami", "zh_CN": "如龙：极"},
+                {"en_US": "Yakuza Kiwami 2", "zh_CN": "如龙：极2"},
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    result = builder.build_title_translations(
+        gcm_trainers_paths=[],
+        upstream_translation_paths=[upstream_translations],
+        extra_titles=["Yakuza 0", "Yakuza Kiwami", "Yakuza Kiwami 2"],
+    )
+    entries = {entry["en"]: entry for entry in result["entries"]}
+
+    assert "人中之龙0" in entries["Yakuza 0"]["aliases"]
+    assert "人中之龍 極" in entries["Yakuza Kiwami"]["aliases"]
+    assert "龍が如く 極２" in entries["Yakuza Kiwami 2"]["aliases"]
+    assert "rulongji" in entries["Yakuza Kiwami"]["pinyin"]
+    assert "renzhongzhilongji2" in entries["Yakuza Kiwami 2"]["pinyin"]
+    assert all(entry["status"] == "verified" for entry in entries.values())
+
+
 def test_builder_treats_steam_lookup_failures_as_reviewable_rows(tmp_path, monkeypatch):
     builder = load_builder()
     gcm_trainers = tmp_path / "gcm_trainers.json"

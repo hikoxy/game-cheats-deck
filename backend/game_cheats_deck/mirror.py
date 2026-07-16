@@ -8,7 +8,7 @@ from typing import Any
 from urllib import error, request
 from urllib.parse import urljoin, urlparse
 
-USER_AGENT = "Game-Cheats-Deck/0.1.1 (+SteamOS Decky)"
+USER_AGENT = "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)"
 DEFAULT_CA_BUNDLE_PATHS = (
     Path("/etc/ssl/cert.pem"),
     Path("/etc/ssl/certs/ca-certificates.crt"),

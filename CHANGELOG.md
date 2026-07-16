@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+## [0.1.2] - 2026-07-17
+
+- Replace flat substring search with a precompiled, tiered matcher for exact titles, phrases, acronyms, short whole words, static pinyin aliases, and typo candidates while rejecting conflicting series numbers.
+- Match current Simplified Chinese, Traditional Chinese, Japanese, and pinyin regional titles across the Yakuza / Like a Dragon series, including full-width-number variants.
+
 ## [0.1.1] - 2026-07-14
 
 - Automatically bind a trainer to the current game after a successful download from either the game results or manual search page.
