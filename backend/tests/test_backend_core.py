@@ -499,6 +499,58 @@ def test_search_local_fling_index_matches_dark_souls_one_variants(tmp_path):
     assert mirror.fling_index_calls == []
 
 
+def test_search_results_and_typo_candidates_use_chinese_trainer_names_for_chinese_locale(tmp_path):
+    mirror = FakeMirrorClient([], {}, fling_entries=[])
+    translations_path = tmp_path / "title-translations.json"
+    translations_path.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "en": "Elden Ring",
+                        "zh": "艾尔登法环",
+                        "aliases": ["老头环"],
+                        "pinyin": ["aierdengfahuan"],
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    backend = GameCheatsDeckBackend(tmp_path, mirror, title_translations_path=translations_path)
+    (tmp_path / "fling_index.json").write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "id": "elden-ring",
+                        "game_name": "Elden Ring",
+                        "trainer_name": "Elden Ring Trainer",
+                        "origin": "fling_main",
+                        "author": "FLiNG",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    exact = backend.search_with_candidates("Elden Ring", "zh-CN")
+    typo = backend.search_with_candidates("Elden Rign", "zh-CN")
+    english = backend.search_with_candidates("Elden Ring", "en")
+
+    assert exact["results"][0]["trainer_name"] == "[FLiNG]《艾尔登法环》修改器"
+    assert exact["results"][0]["original_trainer_name"] == "Elden Ring Trainer"
+    assert exact["results"][0]["display_locale"] == "zh-CN"
+    assert exact["candidates"] == []
+    assert typo["results"] == []
+    assert typo["candidates"][0]["trainer_name"] == "[FLiNG]《艾尔登法环》修改器"
+    assert typo["candidates"][0]["original_trainer_name"] == "Elden Ring Trainer"
+    assert english["results"][0]["trainer_name"] == "Elden Ring Trainer"
+    assert "original_trainer_name" not in english["results"][0]
+
+
 @pytest.mark.parametrize(
     ("query", "expected_id"),
     [
@@ -1060,9 +1112,99 @@ def test_download_zip_extracts_trainer_and_writes_trainer_info(monkeypatch, tmp_
     trainer_path = Path(result["trainer_path"])
     assert trainer_path.name == "Game Trainer.exe"
     assert trainer_path.read_bytes() == exe_bytes
+    assert result["trainer_name"] == "Elden Ring Trainer"
+    assert "original_trainer_name" not in result
+    assert "display_locale" not in result
     info = json.loads((trainer_path.parent / "trainer_info.json").read_text(encoding="utf-8"))
     assert info["id"] == "er"
     assert info["version"] == "2026.06.30"
+
+
+def test_download_chinese_locale_localizes_installed_name_and_directory_without_modifying_exe(
+    monkeypatch,
+    tmp_path,
+):
+    source = tmp_path / "source.zip"
+    exe_bytes = b"MZtrainer-binary"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("nested/Elden Ring Trainer.exe", exe_bytes)
+    translations_path = tmp_path / "title-translations.json"
+    translations_path.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {
+                        "en": "Elden Ring",
+                        "zh": "艾尔登法环",
+                        "aliases": ["老头环"],
+                        "pinyin": ["aierdengfahuan"],
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    backend = GameCheatsDeckBackend(
+        data_dir=tmp_path / "data",
+        mirror=FakeMirrorClient([], {"er": {"url": "https://flingtrainer.com/source.zip"}}),
+        title_translations_path=translations_path,
+    )
+    monkeypatch.setattr(backend, "_fetch", lambda url, destination: destination.write_bytes(source.read_bytes()))
+    entry = {
+        "id": "er",
+        "game_name": "Elden Ring",
+        "trainer_name": "[FLiNG]《艾尔登法环》修改器",
+        "original_trainer_name": "Elden Ring Trainer",
+        "display_locale": "zh-CN",
+        "origin": "fling_main",
+        "author": "FLiNG",
+    }
+
+    result = backend.download(entry, "zh-CN")
+
+    expected_name = "[FLiNG]《艾尔登法环》修改器"
+    trainer_path = Path(result["trainer_path"])
+    trainer_root = backend.download_dir / expected_name
+    assert result["trainer_name"] == expected_name
+    assert result["original_trainer_name"] == "Elden Ring Trainer"
+    assert result["display_locale"] == "zh-CN"
+    assert trainer_path.read_bytes() == exe_bytes
+    assert trainer_path.name == "Elden Ring Trainer.exe"
+    assert trainer_path.is_relative_to(trainer_root)
+    info = json.loads((trainer_root / "trainer_info.json").read_text(encoding="utf-8"))
+    assert info["trainer_name"] == expected_name
+    assert info["original_trainer_name"] == "Elden Ring Trainer"
+
+
+def test_download_chinese_locale_uses_localized_origin_and_safe_translation_fallback(
+    monkeypatch,
+    tmp_path,
+):
+    source = tmp_path / "source.exe"
+    source.write_bytes(b"MZtrainer-binary")
+    translations_path = tmp_path / "title-translations.json"
+    translations_path.write_text('{"entries": []}', encoding="utf-8")
+    backend = GameCheatsDeckBackend(
+        data_dir=tmp_path / "data",
+        mirror=FakeMirrorClient([], {"unknown": {"url": "https://flingtrainer.com/source.exe"}}),
+        title_translations_path=translations_path,
+    )
+    monkeypatch.setattr(backend, "_fetch", lambda url, destination: destination.write_bytes(source.read_bytes()))
+
+    result = backend.download(
+        {
+            "id": "unknown",
+            "game_name": "Unknown Game",
+            "trainer_name": "Unknown Game Trainer",
+            "origin": "fling_archive",
+            "extension": ".exe",
+        },
+        "zh-CN",
+    )
+
+    assert result["trainer_name"] == "[风灵]《Unknown Game》修改器"
+    assert Path(result["trainer_path"]).parent.name == "[风灵]《Unknown Game》修改器"
 
 
 def test_download_fling_live_entry_uses_fling_resolver(monkeypatch, tmp_path):
@@ -1392,7 +1534,7 @@ def test_fetch_https_payload_uses_explicit_ssl_context_and_user_agent(monkeypatc
     assert seen["cafile"] == str(ca_file)
     assert seen["context"] is fake_context
     assert seen["timeout"] == 60
-    assert seen["request"].get_header("User-agent") == "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)"
+    assert seen["request"].get_header("User-agent") == "Game-Cheats-Deck/0.1.3 (+SteamOS Decky)"
 
 
 def test_delete_trainer_raises_when_directory_remains(monkeypatch, tmp_path):

@@ -62,7 +62,7 @@ describe("public FLiNG v1 API", () => {
   it("uses only the Game Cheats Deck identity in active Worker code", () => {
     const source = readFileSync(new URL("./src/index.ts", import.meta.url), "utf8");
 
-    expect(source).toContain("Game-Cheats-Deck/0.1.2 (+SteamOS Decky)");
+    expect(source).toContain("Game-Cheats-Deck/0.1.3 (+SteamOS Decky)");
     expect(source).not.toMatch(/gcm/i);
   });
 
@@ -104,8 +104,8 @@ describe("public FLiNG v1 API", () => {
       "https://archive.flingtrainer.com/",
     ]);
     expect(fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("user-agent"))).toEqual([
-      "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)",
-      "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)",
+      "Game-Cheats-Deck/0.1.3 (+SteamOS Decky)",
+      "Game-Cheats-Deck/0.1.3 (+SteamOS Decky)",
     ]);
   });
 
@@ -129,7 +129,7 @@ describe("public FLiNG v1 API", () => {
       "https://flingtrainer.com/trainer/elden-ring-trainer/",
       expect.objectContaining({
         headers: expect.objectContaining({
-          "user-agent": "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)",
+          "user-agent": "Game-Cheats-Deck/0.1.3 (+SteamOS Decky)",
         }),
       }),
     );

@@ -10,6 +10,7 @@ GC Deck is an unofficial Decky Loader plugin for finding, installing, managing, 
 
 - Search the current Steam game or enter a title manually, including supported Chinese title aliases.
 - Download trainers from their original public source at the time of use.
+- When the interface language is Simplified Chinese, show trainer search results and name newly downloaded trainers and their install directories in Chinese without modifying the original executable.
 - Automatically bind a trainer to the current game's Steam launch options after it downloads, while keeping an on-device trainer library.
 - Remove a binding cleanly and delete downloaded trainers from the plugin UI.
 - No telemetry, analytics, accounts, or hosted trainer binaries.
@@ -20,11 +21,11 @@ GC Deck is an unofficial Decky Loader plugin for finding, installing, managing, 
 - A Windows game running through Proton; native Linux games must be forced to use Proton before binding.
 - An existing local index remains searchable offline. First-time index setup, refresh, and trainer downloads require network access to the Worker and upstream source.
 
-Version 0.1.2 has been compatibility-tested only on one ROG Ally on the SteamOS Stable channel. Other devices, SteamOS channels, Proton versions, trainers, and games are not claimed to work.
+Version 0.1.3 has been compatibility-tested only on one ROG Ally on the SteamOS Stable channel. Other devices, SteamOS channels, Proton versions, trainers, and games are not claimed to work.
 
 ## Install the release ZIP
 
-1. Download `game-cheats-deck-v0.1.2.zip` and `SHA256SUMS.txt` from this repository's [GitHub release assets](https://github.com/hikoxy/game-cheats-deck/releases).
+1. Download `game-cheats-deck-v0.1.3.zip` and `SHA256SUMS.txt` from this repository's [GitHub release assets](https://github.com/hikoxy/game-cheats-deck/releases).
 2. Verify the ZIP checksum before opening it. On SteamOS, run `sha256sum -c SHA256SUMS.txt` in the download directory.
 3. In Decky Loader settings, enable Developer Mode, choose **Install Plugin from ZIP**, and select the ZIP without extracting it.
 4. Open a Steam game's page, then open **GC Deck** from its context menu.
@@ -64,7 +65,7 @@ npm run typecheck
 python -m pytest -q
 npm run build
 npm run package
-python tools/verify_release.py release/game-cheats-deck-v0.1.2.zip
+python tools/verify_release.py release/game-cheats-deck-v0.1.3.zip
 ```
 
 The packager uses sorted entries plus fixed ZIP timestamps and permissions. Two clean builds from the same source should produce the same SHA-256. The verifier replaces `release/SHA256SUMS.txt` with exactly one checksum entry for the public ZIP.
@@ -81,6 +82,6 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Dev
 
 GC Deck 是非官方 Decky 插件，仅建议在单机、离线且关闭反作弊的 Windows 游戏中使用。修改器是第三方可执行文件，可能带来恶意软件、误报、封禁或违反游戏条款的风险；本项目不托管修改器文件、不收集遥测，也不获得 Valve、Decky 或训练器作者背书。
 
-安装时只从本仓库 [GitHub Release](https://github.com/hikoxy/game-cheats-deck/releases) 下载 `game-cheats-deck-v0.1.2.zip` 和 `SHA256SUMS.txt`，先校验 SHA-256，再通过 Decky 开发者模式的 **Install Plugin from ZIP** 安装。卸载前先在插件内解除所有绑定；若插件已不可用，请在 Steam 启动项中只删除包含 `PROTON_REMOTE_DEBUG_CMD` 与 `PRESSURE_VESSEL_FILESYSTEMS_RW` 的 GC Deck 前缀。
+安装时只从本仓库 [GitHub Release](https://github.com/hikoxy/game-cheats-deck/releases) 下载 `game-cheats-deck-v0.1.3.zip` 和 `SHA256SUMS.txt`，先校验 SHA-256，再通过 Decky 开发者模式的 **Install Plugin from ZIP** 安装。卸载前先在插件内解除所有绑定；若插件已不可用，请在 Steam 启动项中只删除包含 `PROTON_REMOTE_DEBUG_CMD` 与 `PRESSURE_VESSEL_FILESYSTEMS_RW` 的 GC Deck 前缀。
 
-本版本只在一台运行 SteamOS Stable 的 ROG Ally 上验证。已有本地索引时仍可离线搜索；首次建立索引、刷新索引和下载训练器需要网络，并依赖 Worker 与上游来源。已安装文件仍保留在本机。带时间戳的插件日志位于 `/home/deck/homebrew/logs/game-cheats-deck/`，加载器级故障可运行 `journalctl -u plugin_loader` 查看。
+界面语言为简体中文时，搜索结果、新下载修改器的显示名与安装目录会自动使用中文，但不会修改上游提供的原始可执行文件。本版本只在一台运行 SteamOS Stable 的 ROG Ally 上验证。已有本地索引时仍可离线搜索；首次建立索引、刷新索引和下载训练器需要网络，并依赖 Worker 与上游来源。已安装文件仍保留在本机。带时间戳的插件日志位于 `/home/deck/homebrew/logs/game-cheats-deck/`，加载器级故障可运行 `journalctl -u plugin_loader` 查看。

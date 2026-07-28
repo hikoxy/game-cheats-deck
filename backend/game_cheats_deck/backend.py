@@ -85,6 +85,16 @@ TITLE_EQUIVALENT_REPLACEMENTS = (
     ("龙が如く", "如龙"),
     ("極", "极"),
 )
+CHINESE_LOCALES = {"zh-CN", "zh_CN", "zh-TW", "zh_TW"}
+CHINESE_TRAINER_ORIGIN_PREFIXES = {
+    "fling_main": "风灵",
+    "fling_archive": "风灵",
+    "xiaoxing": "小幸",
+    "the_cheat_script": "CT",
+    "ct_other": "CT",
+    "gcm": "GCM",
+    "other": "其他",
+}
 
 
 def _safe_name(value: str) -> str:
@@ -181,6 +191,73 @@ def _translation_terms_from_lookup(entry: dict[str, Any], lookup: dict[str, list
     trainer_game = _compact_search_text(trainer_game_name)
     terms = [*lookup.get(entry_game, []), *lookup.get(trainer_game, [])]
     return list(dict.fromkeys(terms))
+
+
+def _primary_title_translation(entry: dict[str, Any], translations: list[dict[str, Any]]) -> str | None:
+    entry_game = _compact_search_text(str(entry.get("game_name") or ""))
+    trainer_name = str(entry.get("trainer_name") or "")
+    trainer_game_name = trainer_name[:-8] if trainer_name.lower().endswith(" trainer") else trainer_name
+    trainer_game = _compact_search_text(trainer_game_name)
+    for translation in translations:
+        translated_game = _compact_search_text(str(translation.get("en") or ""))
+        if translated_game not in {entry_game, trainer_game}:
+            continue
+        localized_name = str(translation.get("zh") or "").strip()
+        if localized_name:
+            return localized_name
+    return None
+
+
+def _localized_trainer_name(
+    entry: dict[str, Any],
+    locale: str,
+    translations: list[dict[str, Any]],
+) -> str:
+    original_name = str(
+        entry.get("original_trainer_name")
+        or entry.get("trainer_name")
+        or entry.get("game_name")
+        or "trainer"
+    )
+    if locale not in CHINESE_LOCALES:
+        return original_name
+
+    author = str(entry.get("author") or "").strip()
+    origin = str(entry.get("origin") or "other").lower()
+    source = author or CHINESE_TRAINER_ORIGIN_PREFIXES.get(
+        origin,
+        CHINESE_TRAINER_ORIGIN_PREFIXES["other"],
+    )
+    prefix = f"[{source}]" if source else ""
+    game_name = str(entry.get("game_name") or "").strip()
+    if game_name.lower() == "none":
+        display_name = str(entry.get("custom_name_zh") or entry.get("custom_name") or "").strip()
+        return f"{prefix} {display_name}".strip()
+
+    localized_game_name = _primary_title_translation(entry, translations) or game_name
+    suffix = str(entry.get("custom_name_zh") or entry.get("custom_name") or "修改器").strip()
+    return f"{prefix}《{localized_game_name}》{suffix}"
+
+
+def _localized_entry(
+    entry: dict[str, Any],
+    locale: str,
+    translations: list[dict[str, Any]],
+) -> dict[str, Any]:
+    original_name = str(
+        entry.get("original_trainer_name")
+        or entry.get("trainer_name")
+        or entry.get("game_name")
+        or "trainer"
+    )
+    localized_name = _localized_trainer_name(entry, locale, translations)
+    if localized_name == original_name:
+        return entry
+    localized = dict(entry)
+    localized["trainer_name"] = localized_name
+    localized["original_trainer_name"] = original_name
+    localized["display_locale"] = "zh-CN"
+    return localized
 
 
 def _game_aliases_for_entry(entry: dict[str, Any], translations: list[dict[str, Any]]) -> list[str]:
@@ -358,7 +435,7 @@ class GameCheatsDeckBackend:
             raise LaunchOptionsConflictError("no GC Deck binding record exists for this app")
         return unbind_trainer_launch_options(current_options, record["trainer_path"])
 
-    def search(self, query: str) -> list[dict[str, Any]]:
+    def search(self, query: str, locale: str = "en") -> list[dict[str, Any]]:
         normalized = query.strip()
         if len(normalized) < 2:
             return []
@@ -383,9 +460,12 @@ class GameCheatsDeckBackend:
                 continue
             seen.add(entry_id)
             deduped.append(entry)
-        return deduped
+        if locale not in CHINESE_LOCALES:
+            return deduped
+        translations = self._read_title_translations()
+        return [_localized_entry(entry, locale, translations) for entry in deduped]
 
-    def fuzzy_candidates(self, query: str) -> list[dict[str, Any]]:
+    def fuzzy_candidates(self, query: str, locale: str = "en") -> list[dict[str, Any]]:
         normalized = query.strip()
         if len(normalized) < 2:
             return []
@@ -416,13 +496,21 @@ class GameCheatsDeckBackend:
             candidates.values(),
             key=lambda item: (-item[0], str(item[1].get("trainer_name") or "").lower()),
         )
-        return [entry for _, entry in ordered[:FUZZY_CANDIDATE_LIMIT]]
+        results = [entry for _, entry in ordered[:FUZZY_CANDIDATE_LIMIT]]
+        if locale not in CHINESE_LOCALES:
+            return results
+        translations = self._read_title_translations()
+        return [_localized_entry(entry, locale, translations) for entry in results]
 
-    def search_with_candidates(self, query: str) -> dict[str, list[dict[str, Any]]]:
-        results = self.search(query)
+    def search_with_candidates(
+        self,
+        query: str,
+        locale: str = "en",
+    ) -> dict[str, list[dict[str, Any]]]:
+        results = self.search(query, locale)
         return {
             "results": results,
-            "candidates": [] if results else self.fuzzy_candidates(query),
+            "candidates": [] if results else self.fuzzy_candidates(query, locale),
         }
 
     def ensure_fling_index(self) -> dict[str, Any]:
@@ -553,7 +641,7 @@ class GameCheatsDeckBackend:
                 continue
         return sorted(trainers, key=lambda item: item.get("trainer_name", "").lower())
 
-    def download(self, entry: dict[str, Any]) -> dict[str, Any]:
+    def download(self, entry: dict[str, Any], locale: str = "en") -> dict[str, Any]:
         self.binding_registry.list()
         auth = self.mirror.fling_download_url(entry)
         with tempfile.TemporaryDirectory(prefix="game-cheats-deck-") as tmp:
@@ -563,7 +651,13 @@ class GameCheatsDeckBackend:
             if auth.get("sha256") and _sha256(archive) != auth["sha256"]:
                 raise ValueError("downloaded file failed sha256 verification")
 
-            trainer_dir = self.download_dir / _safe_name(entry.get("trainer_name") or entry["game_name"])
+            original_trainer_name = str(
+                entry.get("original_trainer_name")
+                or entry.get("trainer_name")
+                or entry["game_name"]
+            )
+            trainer_name = _localized_trainer_name(entry, locale, self._read_title_translations())
+            trainer_dir = self.download_dir / _safe_name(trainer_name)
             staging_dir = Path(
                 tempfile.mkdtemp(
                     prefix=".game-cheats-deck-install-",
@@ -577,9 +671,15 @@ class GameCheatsDeckBackend:
                 final_trainer_path = trainer_dir / relative_trainer_path
                 info = {
                     **entry,
+                    "trainer_name": trainer_name,
                     "trainer_path": str(final_trainer_path),
                     "installed_at": self._now(),
                 }
+                info.pop("original_trainer_name", None)
+                info.pop("display_locale", None)
+                if trainer_name != original_trainer_name:
+                    info["original_trainer_name"] = original_trainer_name
+                    info["display_locale"] = "zh-CN"
                 self._write_info(staging_dir, staged_trainer_path, info)
                 registry_snapshot = self.binding_registry.snapshot()
                 try:

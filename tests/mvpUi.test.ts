@@ -115,6 +115,8 @@ describe("MVP UI surface", () => {
   it("puts language switching in the Settings page", () => {
     const frontendSource = readFileSync("src/index.tsx", "utf8");
 
+    expect(frontendSource).toContain('refreshTrainerList: "刷新列表"');
+    expect(frontendSource).not.toContain('refreshTrainerList: "同步缓存的修改器索引"');
     expect(frontendSource).toContain("function SettingsPage({");
     expect(frontendSource).toMatch(
       /function SettingsPage[\s\S]*?<PanelSection title=\{text\.language\}>[\s\S]*?<LanguageButtons locale=\{locale\} setLocale=\{setLocale\} text=\{text\} \/>/,
@@ -145,24 +147,31 @@ describe("MVP UI surface", () => {
     );
   });
 
-  it("keeps the manual search input and action in one row", () => {
+  it("keeps manual search focused on search and binding results", () => {
     const frontendSource = readFileSync("src/index.tsx", "utf8");
     const searchPageSource = frontendSource.slice(
       frontendSource.indexOf("function SearchPage"),
       frontendSource.indexOf("function SettingsPage"),
     );
 
-    expect(searchPageSource).toContain('<div style={searchFormStyle}>');
     expect(searchPageSource).toContain('placeholder={text.keyword}');
-    expect(searchPageSource).toMatch(/<TextField[\s\S]*?<Button\r?\n[\s\S]*?style=\{searchButtonStyle\}[\s\S]*?\{text\.search\}/);
-    expect(searchPageSource).not.toContain("<ButtonItem disabled={status === \"busy\"} onClick={() => void search()}>");
+    expect(searchPageSource).toMatch(
+      /<TextField[\s\S]*?<ButtonItem[\s\S]*?layout="below"[\s\S]*?childrenContainerWidth="max"[\s\S]*?\{text\.search\}/,
+    );
+    expect(searchPageSource.match(/layout="below"/g)).toHaveLength(1);
+    expect(searchPageSource).not.toContain("text.unbindTrainer");
+    expect(searchPageSource).not.toMatch(/onClick=\{\(\) => void unbind\(\)\}/);
+    expect(searchPageSource).not.toMatch(/<Button(?:\s|>)/);
+    expect(frontendSource).not.toContain("searchFormStyle");
+    expect(frontendSource).not.toContain("searchButtonStyle");
     expect(searchPageSource).not.toContain('<Field label={text.keyword}>');
   });
 
-  it("declares the compact search button in the Decky UI shim", () => {
+  it("declares the Decky row controls used by manual search", () => {
     const shimSource = readFileSync("src/decky-shims.d.ts", "utf8");
 
-    expect(shimSource).toContain("export const Button:");
+    expect(shimSource).toContain("export const ButtonItem:");
+    expect(shimSource).toContain("export const TextField:");
   });
 
   it("keeps fuzzy trainer candidates separate from exact results", () => {
@@ -220,12 +229,22 @@ describe("current product identity", () => {
   it("uses the new locale key, game route, and plugin title constants everywhere", () => {
     const frontendSource = readFileSync("src/index.tsx", "utf8");
     const patchSource = readFileSync("src/patch.tsx", "utf8");
+    const iconSource = readFileSync("src/pluginIcon.tsx", "utf8");
 
     expect(frontendSource).toContain('const localeStorageKey = "game-cheats-deck-locale";');
     expect(frontendSource).toContain('const gameRoute = "/game-cheats-deck/:appid";');
     expect(frontendSource).toContain('const pluginTitle = "GC Deck";');
     expect(frontendSource).not.toMatch(new RegExp(["g", "cm(?: deck|-deck)"].join(""), "i"));
-    expect(frontendSource).toContain("icon: <span>GC</span>");
+    expect(frontendSource).toContain('import { PluginIcon } from "./pluginIcon";');
+    expect(frontendSource).toContain("icon: <PluginIcon />");
+    expect(iconSource).toContain('stroke="currentColor"');
+    expect(iconSource).toContain('viewBox="0 0 24 24"');
+    expect(iconSource).toContain('width="1em"');
+    expect(iconSource).toContain('height="1em"');
+    expect(iconSource).not.toContain('width="28"');
+    expect(iconSource).not.toContain("display:");
+    expect(iconSource).not.toContain("<text");
+    expect(frontendSource).not.toContain("icon: <span>GC</span>");
     expect(frontendSource).not.toContain("<span>GCM</span>");
     expect(patchSource).toContain('const gameRouteBase = "/game-cheats-deck";');
     expect(patchSource).toContain('const pluginTitle = "GC Deck";');
@@ -238,5 +257,26 @@ describe("current product identity", () => {
     expect(frontendSource.match(/downloadAndBindTrainer\(entry/g)).toHaveLength(2);
     expect(frontendSource).toContain("function SearchPage({");
     expect(frontendSource).toMatch(/<SearchPage[\s\S]*?appidOverride=\{appidOverride\}/);
+  });
+
+  it("passes the current locale to both trainer download flows", () => {
+    const frontendSource = readFileSync("src/index.tsx", "utf8");
+    const backendSource = readFileSync("src/backend.ts", "utf8");
+
+    expect(frontendSource.match(/backend\.download\(candidate, locale\)/g)).toHaveLength(2);
+    expect(frontendSource).toMatch(/<GamePage[\s\S]*?locale=\{locale\}/);
+    expect(frontendSource).toMatch(/<SearchPage[\s\S]*?locale=\{locale\}/);
+    expect(backendSource).toContain('callable<[MirrorEntry, Locale], InstalledTrainer>("download")');
+  });
+
+  it("requests localized trainer names for game and manual search results", () => {
+    const frontendSource = readFileSync("src/index.tsx", "utf8");
+    const backendSource = readFileSync("src/backend.ts", "utf8");
+
+    expect(frontendSource.match(/backend\.searchWithCandidates\([^,]+, locale\)/g)).toHaveLength(2);
+    expect(frontendSource).toContain("searchedLocaleRef.current === locale");
+    expect(backendSource).toContain(
+      'callable<[string, Locale], SearchWithCandidatesResult>("search_with_candidates")',
+    );
   });
 });

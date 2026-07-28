@@ -73,7 +73,7 @@ def test_client_uses_configured_timeout_and_user_agent(monkeypatch):
     client = MirrorClient(MirrorConfig("https://mirror.example", timeout_seconds=7))
 
     assert client.fling_index() == {"entries": []}
-    assert seen == {"timeout": 7, "user_agent": "Game-Cheats-Deck/0.1.2 (+SteamOS Decky)"}
+    assert seen == {"timeout": 7, "user_agent": "Game-Cheats-Deck/0.1.3 (+SteamOS Decky)"}
 
 
 def test_fling_index_wraps_network_failures_as_readable_errors(monkeypatch):

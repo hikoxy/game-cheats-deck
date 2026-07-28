@@ -208,10 +208,10 @@ export async function deleteTrainerSafely(
       throw new BindingLifecycleError("app_unbind_failed", binding.appid, error);
     }
   }
+  for (const binding of bindings) await dependencies.forgetBinding(binding.appid);
   if (!(await dependencies.deleteTrainer(trainer.id))) {
     throw new BindingLifecycleError("trainer_delete_failed");
   }
-  for (const binding of bindings) await dependencies.forgetBinding(binding.appid);
 }
 
 export async function deleteTrainerAfterConfirmation(

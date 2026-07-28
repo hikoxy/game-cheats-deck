@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [0.1.3] - 2026-07-28
+
+- Localize trainer names in exact results, typo candidates, newly downloaded library entries, and install directories when the GC Deck interface language is Simplified Chinese, matching the reference project's naming behavior without modifying trainer executables.
+- Add the final Decky-native double-module plugin icon and black-background project avatar assets.
+- Use native full-width Decky controls on the manual search page, remove the unrelated unbind action there, and shorten the Chinese refresh action to “刷新列表”.
+- Clear verified binding records before deleting trainer files so the backend safety check no longer blocks valid deletions.
+
 ## [0.1.2] - 2026-07-17
 
 - Replace flat substring search with a precompiled, tiered matcher for exact titles, phrases, acronyms, short whole words, static pinyin aliases, and typo candidates while rejecting conflicting series numbers.

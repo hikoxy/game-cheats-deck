@@ -61,3 +61,41 @@ def test_logged_callable_logs_failures_without_swallowing(monkeypatch):
     assert "GC Deck callable download failed" in joined
     assert "RuntimeError" in joined
     assert "secret-token" not in joined
+
+
+def test_download_callable_forwards_current_interface_locale(monkeypatch):
+    calls = []
+
+    class FakeBackend:
+        def download(self, entry, locale):
+            calls.append((entry, locale))
+            return {**entry, "trainer_path": "/tmp/trainer.exe"}
+
+    monkeypatch.setattr(plugin_main, "_backend", lambda: FakeBackend())
+    entry = {
+        "id": "er",
+        "game_name": "Elden Ring",
+        "trainer_name": "Elden Ring Trainer",
+        "origin": "fling_main",
+    }
+
+    result = asyncio.run(plugin_main.Plugin().download(entry, "zh-CN"))
+
+    assert result["trainer_path"] == "/tmp/trainer.exe"
+    assert calls == [(entry, "zh-CN")]
+
+
+def test_search_callable_forwards_current_interface_locale(monkeypatch):
+    calls = []
+
+    class FakeBackend:
+        def search_with_candidates(self, query, locale):
+            calls.append((query, locale))
+            return {"results": [], "candidates": []}
+
+    monkeypatch.setattr(plugin_main, "_backend", lambda: FakeBackend())
+
+    result = asyncio.run(plugin_main.Plugin().search_with_candidates("Elden Ring", "zh-CN"))
+
+    assert result == {"results": [], "candidates": []}
+    assert calls == [("Elden Ring", "zh-CN")]

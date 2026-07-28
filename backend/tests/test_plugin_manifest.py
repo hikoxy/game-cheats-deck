@@ -18,11 +18,11 @@ def test_public_release_metadata_is_consistently_versioned():
     manifest = json.loads((root / "plugin.json").read_text(encoding="utf-8"))
 
     assert package["name"] == "game-cheats-deck"
-    assert package["version"] == "0.1.2"
+    assert package["version"] == "0.1.3"
     assert package["author"] == "hikoxy"
     assert package["license"] == "GPL-3.0-only"
     assert manifest["name"] == "GC Deck"
-    assert manifest["version"] == "0.1.2"
+    assert manifest["version"] == "0.1.3"
     assert manifest["author"] == "hikoxy"
 
 

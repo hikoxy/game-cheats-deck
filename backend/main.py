@@ -124,11 +124,18 @@ class Plugin:
     async def diagnostics(self) -> dict[str, Any]:
         return await _logged_call("diagnostics", lambda: MirrorClient(_mirror_config()).diagnostics())
 
-    async def search(self, query: str) -> list[dict[str, Any]]:
-        return await _logged_call("search", lambda: _backend().search(query))
+    async def search(self, query: str, locale: str = "en") -> list[dict[str, Any]]:
+        return await _logged_call("search", lambda: _backend().search(query, locale))
 
-    async def search_with_candidates(self, query: str) -> dict[str, list[dict[str, Any]]]:
-        return await _logged_call("search_with_candidates", lambda: _backend().search_with_candidates(query))
+    async def search_with_candidates(
+        self,
+        query: str,
+        locale: str = "en",
+    ) -> dict[str, list[dict[str, Any]]]:
+        return await _logged_call(
+            "search_with_candidates",
+            lambda: _backend().search_with_candidates(query, locale),
+        )
 
     async def ensure_fling_index(self) -> dict[str, Any]:
         return await _logged_call("ensure_fling_index", lambda: _backend().ensure_fling_index())
@@ -136,8 +143,8 @@ class Plugin:
     async def refresh_fling_index(self) -> dict[str, Any]:
         return await _logged_call("refresh_fling_index", lambda: _backend().refresh_fling_index())
 
-    async def download(self, entry: dict[str, Any]) -> dict[str, Any]:
-        return await _logged_call("download", lambda: _backend().download(entry))
+    async def download(self, entry: dict[str, Any], locale: str = "en") -> dict[str, Any]:
+        return await _logged_call("download", lambda: _backend().download(entry, locale))
 
     async def list_trainers(self) -> list[dict[str, Any]]:
         return await _logged_call("list_trainers", lambda: _backend().list_trainers())

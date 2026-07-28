@@ -1,3 +1,5 @@
+export type Locale = "en" | "zh-CN";
+
 export interface MirrorEntry {
   id: string;
   game_name: string;
@@ -14,6 +16,8 @@ export interface MirrorEntry {
   extension?: string;
   live?: boolean;
   trainer_path?: string;
+  original_trainer_name?: string;
+  display_locale?: Locale;
 }
 
 export interface FuzzyCandidate extends MirrorEntry {

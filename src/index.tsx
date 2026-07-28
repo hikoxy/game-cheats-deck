@@ -1,6 +1,5 @@
 import { definePlugin, routerHook, toaster } from "@decky/api";
 import {
-  Button,
   ButtonItem,
   Field,
   Focusable,
@@ -34,11 +33,11 @@ import {
   trainerBindingState,
 } from "./gameTrainer";
 import { contextMenuPatch, LibraryContextMenu } from "./patch";
-import type { FlingIndexRefreshResult, FuzzyCandidate, InstalledTrainer, MirrorEntry } from "./types";
+import { PluginIcon } from "./pluginIcon";
+import type { FlingIndexRefreshResult, FuzzyCandidate, InstalledTrainer, Locale, MirrorEntry } from "./types";
 import { withTimeout } from "./utils/promiseTimeout";
 
 type Status = "idle" | "busy" | "error";
-type Locale = "en" | "zh-CN";
 type IndexInitializationState = "initializing" | "ready" | "error";
 
 const localeStorageKey = "game-cheats-deck-locale";
@@ -166,7 +165,7 @@ const copy = {
     trainerResultsForGame: (count: number) => `本游戏找到 ${count} 个修改器结果。`,
     noTrainerResultsForGame: "没有找到本游戏的修改器。",
     searchFailed: "搜索失败。",
-    refreshTrainerList: "同步缓存的修改器索引",
+    refreshTrainerList: "刷新列表",
     refreshingTrainerList: "正在同步缓存的修改器索引...",
     initializingTrainerList: "正在准备修改器列表",
     initializingTrainerListDescription: "首次同步修改器列表，可能需要一点时间。",
@@ -235,23 +234,6 @@ const stackStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 8,
-};
-
-const searchFormStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) 176px",
-  gap: 8,
-  alignItems: "center",
-  width: "100%",
-};
-
-const searchInputStyle: CSSProperties = {
-  minWidth: 0,
-};
-
-const searchButtonStyle: CSSProperties = {
-  width: "100%",
-  minWidth: 0,
 };
 
 const statusStyle: CSSProperties = {
@@ -597,10 +579,12 @@ function refreshStatus(result: FlingIndexRefreshResult, text: Copy) {
 function GamePage({
   appidOverride,
   indexInitialization,
+  locale,
   text,
 }: {
   appidOverride?: number;
   indexInitialization: IndexInitializationState;
+  locale: Locale;
   text: Copy;
 }) {
   const { library, refreshLibrary } = useTrainerLibrary();
@@ -611,6 +595,7 @@ function GamePage({
   const [gameName, setGameName] = useState("");
   const [boundTrainerPath, setBoundTrainerPath] = useState<string | null>(null);
   const searchedAppidRef = useRef<number | null>(null);
+  const searchedLocaleRef = useRef<Locale | null>(null);
 
   const appid = useActiveAppId(appidOverride);
   const relevantLibrary = useMemo(() => relevantInstalledTrainers(gameName, library), [gameName, library]);
@@ -625,9 +610,13 @@ function GamePage({
   useEffect(() => {
     if (indexInitialization === "initializing") return;
     const targetAppid = appid;
-    if (targetAppid === null || !shouldAutoSearchApp(targetAppid, searchedAppidRef.current)) return;
+    if (
+      targetAppid === null
+      || (!shouldAutoSearchApp(targetAppid, searchedAppidRef.current) && searchedLocaleRef.current === locale)
+    ) return;
     let cancelled = false;
     searchedAppidRef.current = targetAppid;
+    searchedLocaleRef.current = locale;
     setResults([]);
     setCandidates([]);
     setGameName("");
@@ -652,7 +641,7 @@ function GamePage({
         setMessage(text.searchingFlingFor(initialQuery));
         try {
           const outcome = await withTimeout(
-            backend.searchWithCandidates(initialQuery),
+            backend.searchWithCandidates(initialQuery, locale),
             20_000,
             text.flingSearchTimeout,
           );
@@ -683,14 +672,14 @@ function GamePage({
     return () => {
       cancelled = true;
     };
-  }, [appid, indexInitialization, text]);
+  }, [appid, indexInitialization, locale, text]);
 
   async function download(entry: MirrorEntry) {
     setStatus("busy");
     setMessage(text.downloadingAndInstalling(entry.trainer_name));
     try {
       await downloadAndBindTrainer(entry, {
-        download: backend.download,
+        download: (candidate) => backend.download(candidate, locale),
         refreshLibrary,
         bind,
       });
@@ -797,10 +786,12 @@ function GamePage({
 function SearchPage({
   appidOverride,
   indexInitialization,
+  locale,
   text,
 }: {
   appidOverride?: number;
   indexInitialization: IndexInitializationState;
+  locale: Locale;
   text: Copy;
 }) {
   const { library, refreshLibrary } = useTrainerLibrary();
@@ -840,7 +831,7 @@ function SearchPage({
     setCandidates([]);
     try {
       const outcome = await withTimeout(
-        backend.searchWithCandidates(normalized),
+        backend.searchWithCandidates(normalized, locale),
         20_000,
         text.flingSearchTimeout,
       );
@@ -865,7 +856,7 @@ function SearchPage({
     setMessage(text.downloadingAndInstalling(entry.trainer_name));
     try {
       await downloadAndBindTrainer(entry, {
-        download: backend.download,
+        download: (candidate) => backend.download(candidate, locale),
         refreshLibrary,
         bind,
       });
@@ -875,7 +866,7 @@ function SearchPage({
     }
   }
 
-  const { bind, unbind } = createBindingActions({
+  const { bind } = createBindingActions({
     appid,
     text,
     dependencies: bindingLifecycleDependencies(),
@@ -894,33 +885,25 @@ function SearchPage({
       <PanelSection title={text.manualSearch}>
         <IndexInitializationNotice state={indexInitialization} text={text} />
         {indexInitialization !== "initializing" && <StatusPanel status={status} message={message} />}
-        {boundTrainerPath && (
-          <PanelSectionRow>
-            <ButtonItem disabled={status === "busy"} onClick={() => void unbind()}>
-              {text.unbindTrainer}
-            </ButtonItem>
-          </PanelSectionRow>
-        )}
         <PanelSectionRow>
-          <div style={searchFormStyle}>
-            <div style={searchInputStyle}>
-              <TextField
-                placeholder={text.keyword}
-                value={query}
-                onChange={(event: { target: { value: string } }) => setQuery(event.target.value)}
-                onKeyDown={(event: { key: string }) => {
-                  if (event.key === "Enter") void search();
-                }}
-              />
-            </div>
-            <Button
-              style={searchButtonStyle}
-              disabled={status === "busy" || indexInitialization === "initializing"}
-              onClick={() => void search()}
-            >
-              {text.search}
-            </Button>
-          </div>
+          <TextField
+            placeholder={text.keyword}
+            value={query}
+            onChange={(event: { target: { value: string } }) => setQuery(event.target.value)}
+            onKeyDown={(event: { key: string }) => {
+              if (event.key === "Enter") void search();
+            }}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            childrenContainerWidth="max"
+            disabled={status === "busy" || indexInitialization === "initializing"}
+            onClick={() => void search()}
+          >
+            {text.search}
+          </ButtonItem>
         </PanelSectionRow>
       </PanelSection>
 
@@ -1165,6 +1148,7 @@ function PageRouter({ appidOverride }: { appidOverride?: number } = {}) {
               key={`game-${appidOverride ?? "current"}`}
               appidOverride={appidOverride}
               indexInitialization={indexInitialization}
+              locale={locale}
               text={text}
             />
           ),
@@ -1177,6 +1161,7 @@ function PageRouter({ appidOverride }: { appidOverride?: number } = {}) {
               key={`search-${appidOverride ?? "current"}`}
               appidOverride={appidOverride}
               indexInitialization={indexInitialization}
+              locale={locale}
               text={text}
             />
           ),
@@ -1219,7 +1204,7 @@ export default definePlugin(() => {
     name: pluginTitle,
     titleView: <div>{pluginTitle}</div>,
     content: <MainEntryPage />,
-    icon: <span>GC</span>,
+    icon: <PluginIcon />,
     onDismount() {
       routerHook.removeRoute(gameRoute);
       menuPatches?.unpatch();

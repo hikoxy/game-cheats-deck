@@ -14,7 +14,7 @@ python -m pytest -q
 npm audit --omit=dev
 npm run build
 npm run package
-python tools/verify_release.py release/game-cheats-deck-v0.1.2.zip
+python tools/verify_release.py release/game-cheats-deck-v0.1.3.zip
 ```
 
 Add a failing regression test before changing executable behavior. Keep generated archives, real configuration, credentials, deployment state, trainer payloads, caches, and device logs out of commits.

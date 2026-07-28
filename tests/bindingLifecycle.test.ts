@@ -300,7 +300,7 @@ describe("binding lifecycle", () => {
 
     await deleteTrainerSafely(trainer, deps);
 
-    expect(events).toEqual(["set:570", "set:730", "delete", "forget:570", "forget:730"]);
+    expect(events).toEqual(["set:570", "set:730", "forget:570", "forget:730", "delete"]);
   });
 
   it("rejects a stale ownership record without changing launch options or files", async () => {
@@ -345,7 +345,7 @@ describe("binding lifecycle", () => {
 
     await deleteTrainerSafely(quotedTrainer, deps);
 
-    expect(events).toEqual(["unbind", "delete", "forget"]);
+    expect(events).toEqual(["unbind", "forget", "delete"]);
   });
 
   it.each([
@@ -378,7 +378,7 @@ describe("binding lifecycle", () => {
 
     await deleteTrainerSafely(escapedTrainer, deps);
 
-    expect(events).toEqual(["unbind", "delete", "forget"]);
+    expect(events).toEqual(["unbind", "forget", "delete"]);
   });
 
   it("aborts file deletion and identifies the appid when active unbind fails", async () => {
@@ -464,16 +464,20 @@ describe("binding lifecycle", () => {
     });
 
     await expect(deleteTrainerSafely(trainer, deps)).rejects.toMatchObject({ code: "trainer_delete_failed" });
-    expect(deps.forgetBinding).not.toHaveBeenCalled();
+    expect(deps.forgetBinding).toHaveBeenCalledWith(570);
   });
 
-  it("retries file deletion after a prior verified unbind without losing the record", async () => {
+  it("retries file deletion after a prior verified unbind and cleared record", async () => {
     let currentOptions = `PROTON_REMOTE_DEBUG_CMD="'${trainer.trainer_path}'" %command%`;
+    let bindings = [record(570)];
     const deps = dependencies({
-      listBindings: vi.fn(async () => [record(570)]),
+      listBindings: vi.fn(async () => bindings),
       readAppDetails: vi.fn(async () => ({ strLaunchOptions: currentOptions })),
       setLaunchOptions: vi.fn((_appid, value) => { currentOptions = value; }),
       unbindLaunchOptions: vi.fn(async () => "%command%"),
+      forgetBinding: vi.fn(async (appid) => {
+        bindings = bindings.filter((binding) => binding.appid !== appid);
+      }),
       deleteTrainer: vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true),
     });
 
@@ -482,5 +486,7 @@ describe("binding lifecycle", () => {
 
     expect(deps.unbindLaunchOptions).toHaveBeenCalledTimes(1);
     expect(deps.forgetBinding).toHaveBeenCalledWith(570);
+    expect(deps.forgetBinding).toHaveBeenCalledTimes(1);
+    expect(deps.deleteTrainer).toHaveBeenCalledTimes(2);
   });
 });
